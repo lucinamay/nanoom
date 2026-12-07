@@ -44,6 +44,9 @@ members = [
     ".",
 ]
 
+[tool.uv]
+constraint-dependencies = ["pillow>=13.0.0"] # transitive (rdkit, matplotlib); floor for dependabot alerts
+
 [tool.uv.sources]
 nanoom = { workspace = true, editable = true }
 
