@@ -917,7 +917,7 @@ wheels = [
 
 [[package]]
 name = "nanoom"
-version = "0.1.0a20261207"
+version = "0.1.0a20261210"
 source = { editable = "." }
 dependencies = [
     { name = "polars" },
