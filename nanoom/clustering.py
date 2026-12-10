@@ -44,10 +44,7 @@ def random_clustering(
     descriptors: np.ndarray, n_clusters: int | None = None, seed: int = 0
 ) -> np.ndarray:
     n_clusters = n_clusters if n_clusters is not None else _auto_n_clusters(descriptors)
-    return (
-        np.asarray(np.random.RandomState(seed=seed).permutation(len(descriptors)))
-        % n_clusters
-    )
+    return np.random.RandomState(seed=seed).permutation(len(descriptors)) % n_clusters
 
 
 def _is_binary_descriptor(array: np.ndarray) -> bool:
@@ -148,8 +145,8 @@ def cluster(
             labels = random_clustering(descriptors, *args, **kwargs)
         case _:
             raise ValueError(f"Unknown clustering method: {method}")
-    assert labels is not None
-    labels = np.array(labels)
+    assert labels is not None  # for pyright: sklearn annotates labels_ as optional
+    labels = labels.copy()  # written below; leaves e.g. the estimator's labels_ intact
     # dbscan/hdbscan outliers (-1 noise, hdbscan -2 inf, -3 missing), one singleton
     # per distinct descriptor so copies stay together
     noise = labels < 0

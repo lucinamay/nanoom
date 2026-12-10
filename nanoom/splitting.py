@@ -88,7 +88,7 @@ def _pseudo_tasks_long(
         case "classification":
             return sub.select(
                 cluster_col,
-                pl.concat_str(
+                pl.concat_str(  # via Int64 so a float-coded 1.0 gives col_1, not col_1.0
                     [pl.lit(f"{col}_"), pl.col(col).cast(pl.Int64).cast(pl.Utf8)]
                 ).alias("pseudo_task"),
             )
@@ -458,16 +458,12 @@ def sklearn_split(
     assert isinstance(X, np.ndarray), "X must be a np.ndarray"
     assert isinstance(y, np.ndarray), "y must be a np.ndarray"
 
-    y = np.array(y)
-
     if y.dtype.kind in "fc":  # float or complex
         assert n_bins_for_regression is not None, (
             "n_bins_for_regression cannot be None for regression tasks"
         )
-        n_bins = n_bins_for_regression
-        y = np.searchsorted(
-            np.quantile(y, np.linspace(0, 1, n_bins + 1))[1:-1], y, side="right"
-        )
+        edges = np.quantile(y, np.linspace(0, 1, n_bins_for_regression + 1))[1:-1]
+        y = np.searchsorted(edges, y, side="right")
 
     split_idx = np.full(X.shape[0], -1)
     for k, (_, test_idx) in enumerate(splitter.split(X=X, y=y, groups=group_on)):
