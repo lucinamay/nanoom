@@ -14,7 +14,6 @@ from numpy.typing import NDArray
 from sklearn.model_selection import StratifiedGroupKFold, StratifiedKFold
 
 lg = logging.getLogger(__name__)
-logging.basicConfig(level=logging.INFO, format="[%(name)s] %(message)s")
 
 
 SplitMethod = Literal["tricarico", "sklearn"]

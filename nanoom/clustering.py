@@ -1,6 +1,6 @@
 """clustering logic for various clustering"""
 
-import logging as lg
+import logging
 from typing import Literal
 
 import numpy as np
@@ -10,6 +10,8 @@ from sklearn.metrics import (
     davies_bouldin_score,
     silhouette_score,
 )
+
+lg = logging.getLogger(__name__)
 
 ClusteringMethod = Literal[
     "kmeans",
