@@ -173,7 +173,7 @@ def _balance_splits_from_tasks_vs_clusters_array(
     tasks_vs_clusters_array: np.ndarray,
     split_sizes: list[float] = [0.2, 0.2, 0.2, 0.2, 0.2],
     equal_weight_perc_compounds_as_tasks: bool = False,
-    relative_gap: int = 0,
+    relative_gap: float = 0.0,
     time_limit_seconds: float = 5 * 60,  # og: 60m but no one has the time
     n_jobs: int = int((os.cpu_count() or 1) // 1.2) + 1,
     verbose: bool = False,
@@ -385,8 +385,8 @@ def _balance_splits_from_tasks_vs_clusters_array(
         raise RuntimeError(
             f"solver returned no solution (status: {pulp.LpStatus[prob.status]})"
         )
-    lg.info(
-        f"balancing: status {pulp.LpStatus[prob.status]}, objective "
+    lg.info(  # sol_status separates a proven optimum from a time-limited one
+        f"balancing: {pulp.LpSolution[prob.sol_status]}, objective "
         f"{pulp.value(prob.objective):.4g}"
     )
     if not integral:
@@ -416,11 +416,6 @@ def globally_balanced_split_polars(
     binning_approach: see `_task_vs_clusters_df`/`_pseudo_tasks_long`. Pass
     "gbmt_splits" to reproduce gbmt-splits' approach.
     """
-    lg.info(
-        "if you want more than 1 split, you might want to change "
-        "the seed of clustering for each run"
-    )
-
     # rows: clusters, cols: tasks
     clusters_vs_tasks_df = _task_vs_clusters_df(
         df=df,
