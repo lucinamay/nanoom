@@ -170,8 +170,8 @@ def adversarial_auc(
     aucs: dict[int, float] = {}
     for j in np.unique(splits):
         is_split = splits == j
-        proba = cross_val_predict(
-            clf, descriptors, is_split, cv=cv, method="predict_proba"
+        proba = np.asarray(
+            cross_val_predict(clf, descriptors, is_split, cv=cv, method="predict_proba")
         )
         aucs[int(j)] = float(roc_auc_score(is_split, proba[:, 1]))
     return aucs

@@ -344,7 +344,7 @@ class TestSplitDispatcher:
             out.filter(pl.col("split") == s)["reg"].mean()
             for s in sorted(set(out["split"]))
         ]
-        assert np.allclose(got, expected)
+        assert np.allclose(got, expected)  # pyright: ignore[reportArgumentType]
         # rows survive the join in their original order
         assert out["reg"].to_list() == mixed_df["reg"].to_list()
 
@@ -425,7 +425,7 @@ class TestSplitDispatcher:
                 y_cols=["reg"],
                 cluster_col="cluster",
                 n_splits=3,
-                method="unknown",
+                method="unknown",  # pyright: ignore[reportArgumentType]
             )
 
 
@@ -466,7 +466,7 @@ class TestGbmtSplitsEquivalence:
         nanoom_mapping = dict(zip(nanoom_clusters.to_list(), nanoom_assign.tolist()))
 
         splitter = GloballyBalancedSplit(
-            sizes=sizes,
+            sizes=sizes,  # pyright: ignore[reportArgumentType]  # gbmtsplits annotates list[int], defaults to floats
             clusters=clusters_dict,
             clustering_method=None,
             n_splits=1,

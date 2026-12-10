@@ -104,7 +104,7 @@ def test_cluster_hash_dummy(sample_descriptors: np.ndarray):
 
 def test_cluster_invalid_method(sample_descriptors: np.ndarray):
     with pytest.raises(ValueError, match="Unknown clustering method"):
-        cluster(sample_descriptors, method="invalid_method")  # ty: ignore[invalid-argument-type]
+        cluster(sample_descriptors, method="invalid_method")  # ty: ignore[invalid-argument-type]  # pyright: ignore[reportArgumentType]
 
 
 def test_cluster_n_clusters_as_fraction(sample_descriptors: np.ndarray):
