@@ -3,8 +3,7 @@
 Multimodal-multitask-balanced dataset splitting: cluster-based separation and task-stratification/balancing
 across splits.
 
-Design rationale is in [ARCHITECTURE.md](ARCHITECTURE.md), the task list in
-[DEVELOPMENT.md](DEVELOPMENT.md), setup and conventions in
+Design rationale is in [ARCHITECTURE.md](ARCHITECTURE.md), setup and conventions in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Install
@@ -75,11 +74,10 @@ pass `warm_start=True` to start CBC from a greedy assignment, so it always retur
 a valid split.
 
 For regression task columns, `method="tricarico"` bins values before balancing
-(`binning_approach=`, default `"qcut"`): `"qcut"` targets roughly equal n_datapoints per
+(`binning_approach=`, default `"qcut"`): `"qcut"` targets roughly equal row counts per
 bin; `"gbmt_splits"` instead bins the distinct values (matching gbmt-splits'
-behaviour).
-for repeated values this can skew row counts across bins. Neither option fully
-resolves a very-repeated value, since those rows can't be split
+behaviour), which skews row counts across bins when values repeat. Neither option
+fully resolves a very-repeated value, since rows with the same value can't be split
 across a bin boundary either way.
 
 ## Clustering
