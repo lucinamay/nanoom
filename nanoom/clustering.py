@@ -73,10 +73,11 @@ def cluster(
     *args,
     **kwargs,
 ) -> np.ndarray:
-    """Generic clustering function that selects clustering method based on kwargs.
+    """Cluster label per descriptor row, computed by `method`.
 
     Args:
         descriptors (np.ndarray): array of descriptors to cluster
+        method: clustering method; the bit-vector methods need `nanoom[chem]`
         *args: additional arguments to pass to the clustering function
         **kwargs: additional keyword arguments to pass to the clustering function
 
@@ -89,7 +90,6 @@ def cluster(
         - If `n_clusters` is provided as a float between 0 and 1, it is interpreted
           as the fraction of the dataset size to use as the number of clusters (plus 1).
     """
-    # if descriptors are square matrix, assume its a distance matrix and convert to condensed form
     if len(descriptors.shape) == 2 and descriptors.shape[0] == descriptors.shape[1]:
         lg.warning(
             "Descriptors appear to be a square distance matrix, but clustering methods expect feature vectors. Proceeding anyway."
