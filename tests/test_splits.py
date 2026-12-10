@@ -344,7 +344,7 @@ class TestSplitDispatcher:
             out.filter(pl.col("split") == s)["reg"].mean()
             for s in sorted(set(out["split"]))
         ]
-        assert np.allclose(got, expected)
+        assert np.allclose(got, expected)  # pyright: ignore[reportArgumentType]
         # rows survive the join in their original order
         assert out["reg"].to_list() == mixed_df["reg"].to_list()
 
@@ -425,8 +425,74 @@ class TestSplitDispatcher:
                 y_cols=["reg"],
                 cluster_col="cluster",
                 n_splits=3,
-                method="unknown",
+                method="unknown",  # pyright: ignore[reportArgumentType]
             )
+
+    def test_tricarico_assigns_clusters_whose_y_is_all_null(
+        self, mixed_df: pl.DataFrame
+    ):
+        df = mixed_df.with_columns(
+            pl.when(pl.col("cluster") == 3)
+            .then(None)
+            .otherwise(pl.col("reg"))
+            .alias("reg")
+        )
+        out = split(
+            df,
+            y_cols="reg",
+            cluster_col="cluster",
+            n_splits=3,
+            method="tricarico",
+            **SOLVE_KWARGS,
+        )
+        assert out["split"].null_count() == 0
+
+    def test_sklearn_raises_on_null_y(self, mixed_df: pl.DataFrame):
+        df = mixed_df.with_columns(
+            pl.when(pl.col("x") == 0).then(None).otherwise(pl.col("reg")).alias("reg")
+        )
+        with pytest.raises(ValueError, match="nulls"):
+            split(df, y_cols="reg", cluster_col="cluster", n_splits=3, method="sklearn")
+
+    def test_sklearn_stratifies_float_coded_classes(self):
+        # 5% positives stored as 0.0/1.0; quantile-binning would put every row in one bin
+        df = pl.DataFrame({"y": [1.0] * 10 + [0.0] * 190})
+        out = split(df, y_cols="y", n_splits=5, method="sklearn")
+        assert out.group_by("split").agg(pl.col("y").sum())["y"].to_list() == [2.0] * 5
+
+    def test_warns_on_noise_label(
+        self, mixed_df: pl.DataFrame, caplog: pytest.LogCaptureFixture
+    ):
+        df = mixed_df.with_columns(
+            pl.when(pl.col("cluster") == 0)
+            .then(-1)
+            .otherwise(pl.col("cluster"))
+            .alias("cluster")
+        )
+        split(df, y_cols="reg", cluster_col="cluster", n_splits=3, method="sklearn")
+        assert "8 rows have cluster id -1" in caplog.text
+
+    @pytest.mark.parametrize("method", ["tricarico", "sklearn"])
+    def test_raises_on_nan_y_null_cluster_id_and_too_few_clusters(
+        self, mixed_df: pl.DataFrame, method: SplitMethod
+    ):
+        first_row = pl.col("x") == 0
+        nan_y = mixed_df.with_columns(
+            pl.when(first_row).then(float("nan")).otherwise(pl.col("reg")).alias("reg")
+        )
+        null_cluster = mixed_df.with_columns(
+            pl.when(first_row).then(None).otherwise(pl.col("cluster")).alias("cluster")
+        )
+        two_clusters = mixed_df.with_columns(pl.col("cluster") % 2)
+        for df, message in [
+            (nan_y, "NaN"),
+            (null_cluster, "null cluster ids"),
+            (two_clusters, "cannot fill"),
+        ]:
+            with pytest.raises(ValueError, match=message):
+                split(
+                    df, y_cols="reg", cluster_col="cluster", n_splits=3, method=method
+                )
 
 
 class TestGbmtSplitsEquivalence:
@@ -466,7 +532,7 @@ class TestGbmtSplitsEquivalence:
         nanoom_mapping = dict(zip(nanoom_clusters.to_list(), nanoom_assign.tolist()))
 
         splitter = GloballyBalancedSplit(
-            sizes=sizes,
+            sizes=sizes,  # pyright: ignore[reportArgumentType]  # gbmtsplits annotates list[int], defaults to floats
             clusters=clusters_dict,
             clustering_method=None,
             n_splits=1,

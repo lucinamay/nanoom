@@ -1,6 +1,7 @@
 """clustering logic for various clustering"""
 
-import logging as lg
+import hashlib
+import logging
 from typing import Literal
 
 import numpy as np
@@ -10,6 +11,8 @@ from sklearn.metrics import (
     davies_bouldin_score,
     silhouette_score,
 )
+
+lg = logging.getLogger(__name__)
 
 ClusteringMethod = Literal[
     "kmeans",
@@ -41,10 +44,7 @@ def random_clustering(
     descriptors: np.ndarray, n_clusters: int | None = None, seed: int = 0
 ) -> np.ndarray:
     n_clusters = n_clusters if n_clusters is not None else _auto_n_clusters(descriptors)
-    return (
-        np.asarray(np.random.RandomState(seed=seed).permutation(len(descriptors)))
-        % n_clusters
-    )
+    return np.random.RandomState(seed=seed).permutation(len(descriptors)) % n_clusters
 
 
 def _is_binary_descriptor(array: np.ndarray) -> bool:
@@ -54,9 +54,14 @@ def _is_binary_descriptor(array: np.ndarray) -> bool:
 def dummy_hash_clustering(
     descriptors: np.ndarray, n_clusters: int | None = None
 ) -> np.ndarray:
+    """Cluster per row: blake2b hash of the row bytes modulo `n_clusters`, stable across
+    runs (unlike Python's salted `hash`)."""
     n_clusters = n_clusters if n_clusters is not None else _auto_n_clusters(descriptors)
-    hashes = np.array([hash(row.tobytes()) for row in descriptors])
-    return (hashes % n_clusters).astype(np.int32)
+    hashes = [
+        int.from_bytes(hashlib.blake2b(row.tobytes(), digest_size=8).digest(), "big")
+        for row in descriptors
+    ]
+    return np.array([h % n_clusters for h in hashes], dtype=np.int32)
 
 
 def cluster(
@@ -65,10 +70,11 @@ def cluster(
     *args,
     **kwargs,
 ) -> np.ndarray:
-    """Generic clustering function that selects clustering method based on kwargs.
+    """Cluster label per descriptor row, computed by `method`.
 
     Args:
         descriptors (np.ndarray): array of descriptors to cluster
+        method: clustering method; the bit-vector methods need `nanoom[chem]`
         *args: additional arguments to pass to the clustering function
         **kwargs: additional keyword arguments to pass to the clustering function
 
@@ -76,12 +82,14 @@ def cluster(
         np.ndarray: array of cluster indices per descriptor
 
     Notes:
-        - identical descriptor rows are clustered once and share a label.
+        - identical descriptor rows are clustered once and share a label, so
+          dbscan/hdbscan's `min_samples` counts distinct descriptors, not rows.
+        - dbscan/hdbscan noise gets one singleton cluster per distinct descriptor
+          instead of the shared label -1.
         - If descriptor is a bit vector, DBSCAN will use Jaccard metric by default.
         - If `n_clusters` is provided as a float between 0 and 1, it is interpreted
           as the fraction of the dataset size to use as the number of clusters (plus 1).
     """
-    # if descriptors are square matrix, assume its a distance matrix and convert to condensed form
     if len(descriptors.shape) == 2 and descriptors.shape[0] == descriptors.shape[1]:
         lg.warning(
             "Descriptors appear to be a square distance matrix, but clustering methods expect feature vectors. Proceeding anyway."
@@ -137,7 +145,12 @@ def cluster(
             labels = random_clustering(descriptors, *args, **kwargs)
         case _:
             raise ValueError(f"Unknown clustering method: {method}")
-    assert labels is not None
+    assert labels is not None  # for pyright: sklearn annotates labels_ as optional
+    labels = labels.copy()  # written below; leaves e.g. the estimator's labels_ intact
+    # dbscan/hdbscan outliers (-1 noise, hdbscan -2 inf, -3 missing), one singleton
+    # per distinct descriptor so copies stay together
+    noise = labels < 0
+    labels[noise] = labels.max(initial=-1) + 1 + np.arange(noise.sum())
     return labels[inverse.reshape(-1)]  # numpy 2.0.0 returns a 2-D inverse for axis=0
 
 
@@ -159,7 +172,7 @@ def merge_clusters(
     `linkage` and `metric` go to `scipy.cluster.hierarchy.linkage`; "centroid",
     "median" and "ward" need metric="euclidean".
 
-    Returns labels 0..k-1 per row; noise (-1, from dbscan / hdbscan) stays -1.
+    Returns labels 0..k-1 per row; noise (-1, e.g. from another clustering) stays -1.
     """
     from scipy.cluster import hierarchy
 

@@ -3,8 +3,7 @@
 nanoom implementation: current state + decisions (for reference) + open questions
 
 For usage see [README.md](README.md); for setup and conventions see
-[CONTRIBUTING.md](CONTRIBUTING.md); for the ordered task list see
-[DEVELOPMENT.md](DEVELOPMENT.md).
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## current state
 
@@ -27,7 +26,7 @@ columns), turns each into stratification pseudo-tasks, and balances them jointly
 
 ## Decisions
 
-** tricarico/luukkonen LP balancer is a port, not a dependency.** The algorithm is from Tricarico
+**tricarico/luukkonen LP balancer is a port, not a dependency.** The algorithm is from Tricarico
 et al.
 ([chemrxiv-2022-m8l33-v3](https://doi.org/10.26434/chemrxiv-2022-m8l33-v3)), and
 a working implementation already exists in
@@ -47,8 +46,8 @@ a required step.
 Balancing a continuous column requires binning it. gbmt-splits bins the n_*distinct
 values* into equal-count groups; nanoom defaults to `qcut`, which bins so each bin
 holds roughly equal n_*rows*. 
-for gbmt-splits in the case of many repeated valuesm 20 copies of one value land
-in a single value-rank bin and skew it. qcut may be better, but neither approach fixes a
+With gbmt-splits' approach, many repeated values skew the bins: 20 copies of one value
+land in a single value-rank bin. qcut may be better, but neither approach fixes an
 extreme case of repeated values.
 we kept in `binning_approach="gbmt_splits"` for 'reproducing' gbmt-based results.
 
@@ -92,8 +91,8 @@ pulp + scikit-learn.
 - **How should `cluster()` pick granularity?** Cluster count trades leakage-avoidance
   against achievable balance: too few clusters and the LP has no freedom, too many and
   clusters stop representing real similarity. Currently the caller decides. An `auto`
-  mode that tunes this against a held-out balance/leakage score is task 1 in
-  [DEVELOPMENT.md](DEVELOPMENT.md), and the right objective for it is not settled.
+  mode that tunes this against a held-out balance/leakage score is planned, and the
+  right objective for it is not settled.
 - **Is cluster compactness worth scoring?** `clustering.evaluate()` scores it, but
   silhouette on fingerprints is weakly informative, and the metric that actually
   matters is downstream split quality (`eval.nearest_neighbour_distances`).
