@@ -37,12 +37,10 @@ package-dir = {"" = "."}
 
 [tool.setuptools.packages.find]
 where = ["."]
+include = ["nanoom*"]
 
 [tool.uv.workspace]
-members = [
-    ".",
-    ".",
-]
+members = ["."]
 
 [tool.uv]
 constraint-dependencies = ["pillow>=13.0.0"] # transitive (rdkit, matplotlib); floor for dependabot alerts
