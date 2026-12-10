@@ -108,6 +108,13 @@ def test_cluster_hash_dummy_is_stable_across_processes():
     assert labels.tolist() == [1, 0, 0, 1, 1, 1]
 
 
+def test_cluster_dbscan_noise_becomes_singletons_per_distinct_descriptor():
+    # copies of a point stay together; isolated points each get their own cluster
+    X = np.array([[0, 0]] * 5 + [[10, 10]] * 5 + [[50, 50]], dtype=float)
+    labels = cluster(X, method="dbscan", eps=0.5, min_samples=5)
+    assert labels.tolist() == [0] * 5 + [1] * 5 + [2]
+
+
 def test_cluster_invalid_method(sample_descriptors: np.ndarray):
     with pytest.raises(ValueError, match="Unknown clustering method"):
         cluster(sample_descriptors, method="invalid_method")  # ty: ignore[invalid-argument-type]  # pyright: ignore[reportArgumentType]

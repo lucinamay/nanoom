@@ -460,6 +460,18 @@ class TestSplitDispatcher:
         out = split(df, y_cols="y", n_splits=5, method="sklearn")
         assert out.group_by("split").agg(pl.col("y").sum())["y"].to_list() == [2.0] * 5
 
+    def test_warns_on_noise_label(
+        self, mixed_df: pl.DataFrame, caplog: pytest.LogCaptureFixture
+    ):
+        df = mixed_df.with_columns(
+            pl.when(pl.col("cluster") == 0)
+            .then(-1)
+            .otherwise(pl.col("cluster"))
+            .alias("cluster")
+        )
+        split(df, y_cols="reg", cluster_col="cluster", n_splits=3, method="sklearn")
+        assert "8 rows have cluster id -1" in caplog.text
+
     @pytest.mark.parametrize("method", ["tricarico", "sklearn"])
     def test_raises_on_nan_y_null_cluster_id_and_too_few_clusters(
         self, mixed_df: pl.DataFrame, method: SplitMethod

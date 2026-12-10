@@ -85,7 +85,10 @@ def cluster(
         np.ndarray: array of cluster indices per descriptor
 
     Notes:
-        - identical descriptor rows are clustered once and share a label.
+        - identical descriptor rows are clustered once and share a label, so
+          dbscan/hdbscan's `min_samples` counts distinct descriptors, not rows.
+        - dbscan/hdbscan noise gets one singleton cluster per distinct descriptor
+          instead of the shared label -1.
         - If descriptor is a bit vector, DBSCAN will use Jaccard metric by default.
         - If `n_clusters` is provided as a float between 0 and 1, it is interpreted
           as the fraction of the dataset size to use as the number of clusters (plus 1).
@@ -146,6 +149,11 @@ def cluster(
         case _:
             raise ValueError(f"Unknown clustering method: {method}")
     assert labels is not None
+    labels = np.array(labels)
+    # dbscan/hdbscan outliers (-1 noise, hdbscan -2 inf, -3 missing), one singleton
+    # per distinct descriptor so copies stay together
+    noise = labels < 0
+    labels[noise] = labels.max(initial=-1) + 1 + np.arange(noise.sum())
     return labels[inverse.reshape(-1)]  # numpy 2.0.0 returns a 2-D inverse for axis=0
 
 
@@ -167,7 +175,7 @@ def merge_clusters(
     `linkage` and `metric` go to `scipy.cluster.hierarchy.linkage`; "centroid",
     "median" and "ward" need metric="euclidean".
 
-    Returns labels 0..k-1 per row; noise (-1, from dbscan / hdbscan) stays -1.
+    Returns labels 0..k-1 per row; noise (-1, e.g. from another clustering) stays -1.
     """
     from scipy.cluster import hierarchy
 

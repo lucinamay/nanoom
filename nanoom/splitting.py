@@ -532,6 +532,12 @@ def split(
     n_clusters = df[cluster_col].n_unique()
     if n_clusters < n_splits:
         raise ValueError(f"{n_clusters} clusters cannot fill {n_splits} splits")
+    clusters = df[cluster_col]
+    if clusters.dtype.is_integer() and (n_noise := (clusters == -1).sum()):
+        lg.warning(
+            f"{n_noise} rows have cluster id -1, split as one cluster. If -1 marks "
+            "noise, relabel it first (nanoom.cluster gives noise singleton clusters)"
+        )
 
     match method:
         case "tricarico":

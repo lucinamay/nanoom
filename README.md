@@ -93,7 +93,9 @@ clusters = nanoom.cluster(descriptors, method="kmeans", n_clusters=20)
 
 Supports `kmeans`, `dbscan`, `hdbscan`, `random`, and `hash_dummy` out of the box;
 `sphere_exclusion`, `bitbirch`, `maxmin`, and `leader_picker` additionally require
-`nanoom[chem]`. An `auto` mode that adaptively tunes cluster granularity to trade off
+`nanoom[chem]`. Identical descriptor rows always share a cluster, and points that
+`dbscan`/`hdbscan` call noise each get their own cluster rather than one shared `-1`.
+An `auto` mode that adaptively tunes cluster granularity to trade off
 leakage-avoidance against task-balance quality is planned for a later iteration.
 
 ## Auditing a split
