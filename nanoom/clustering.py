@@ -1,5 +1,6 @@
 """clustering logic for various clustering"""
 
+import hashlib
 import logging
 from typing import Literal
 
@@ -56,9 +57,14 @@ def _is_binary_descriptor(array: np.ndarray) -> bool:
 def dummy_hash_clustering(
     descriptors: np.ndarray, n_clusters: int | None = None
 ) -> np.ndarray:
+    """Cluster per row: blake2b hash of the row bytes modulo `n_clusters`, stable across
+    runs (unlike Python's salted `hash`)."""
     n_clusters = n_clusters if n_clusters is not None else _auto_n_clusters(descriptors)
-    hashes = np.array([hash(row.tobytes()) for row in descriptors])
-    return (hashes % n_clusters).astype(np.int32)
+    hashes = [
+        int.from_bytes(hashlib.blake2b(row.tobytes(), digest_size=8).digest(), "big")
+        for row in descriptors
+    ]
+    return np.array([h % n_clusters for h in hashes], dtype=np.int32)
 
 
 def cluster(

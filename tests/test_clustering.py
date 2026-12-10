@@ -102,6 +102,12 @@ def test_cluster_hash_dummy(sample_descriptors: np.ndarray):
     assert max(clusters) <= 2
 
 
+def test_cluster_hash_dummy_is_stable_across_processes():
+    # Python's `hash` is salted per process; fixed labels fail if it creeps back in
+    labels = cluster(np.eye(6, 4, dtype=np.uint8), method="hash_dummy", n_clusters=3)
+    assert labels.tolist() == [1, 0, 0, 1, 1, 1]
+
+
 def test_cluster_invalid_method(sample_descriptors: np.ndarray):
     with pytest.raises(ValueError, match="Unknown clustering method"):
         cluster(sample_descriptors, method="invalid_method")  # ty: ignore[invalid-argument-type]  # pyright: ignore[reportArgumentType]
