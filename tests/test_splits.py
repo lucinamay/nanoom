@@ -428,6 +428,60 @@ class TestSplitDispatcher:
                 method="unknown",  # pyright: ignore[reportArgumentType]
             )
 
+    def test_tricarico_assigns_clusters_whose_y_is_all_null(
+        self, mixed_df: pl.DataFrame
+    ):
+        df = mixed_df.with_columns(
+            pl.when(pl.col("cluster") == 3)
+            .then(None)
+            .otherwise(pl.col("reg"))
+            .alias("reg")
+        )
+        out = split(
+            df,
+            y_cols="reg",
+            cluster_col="cluster",
+            n_splits=3,
+            method="tricarico",
+            **SOLVE_KWARGS,
+        )
+        assert out["split"].null_count() == 0
+
+    def test_sklearn_raises_on_null_y(self, mixed_df: pl.DataFrame):
+        df = mixed_df.with_columns(
+            pl.when(pl.col("x") == 0).then(None).otherwise(pl.col("reg")).alias("reg")
+        )
+        with pytest.raises(ValueError, match="nulls"):
+            split(df, y_cols="reg", cluster_col="cluster", n_splits=3, method="sklearn")
+
+    def test_sklearn_stratifies_float_coded_classes(self):
+        # 5% positives stored as 0.0/1.0; quantile-binning would put every row in one bin
+        df = pl.DataFrame({"y": [1.0] * 10 + [0.0] * 190})
+        out = split(df, y_cols="y", n_splits=5, method="sklearn")
+        assert out.group_by("split").agg(pl.col("y").sum())["y"].to_list() == [2.0] * 5
+
+    @pytest.mark.parametrize("method", ["tricarico", "sklearn"])
+    def test_raises_on_nan_y_null_cluster_id_and_too_few_clusters(
+        self, mixed_df: pl.DataFrame, method: SplitMethod
+    ):
+        first_row = pl.col("x") == 0
+        nan_y = mixed_df.with_columns(
+            pl.when(first_row).then(float("nan")).otherwise(pl.col("reg")).alias("reg")
+        )
+        null_cluster = mixed_df.with_columns(
+            pl.when(first_row).then(None).otherwise(pl.col("cluster")).alias("cluster")
+        )
+        two_clusters = mixed_df.with_columns(pl.col("cluster") % 2)
+        for df, message in [
+            (nan_y, "NaN"),
+            (null_cluster, "null cluster ids"),
+            (two_clusters, "cannot fill"),
+        ]:
+            with pytest.raises(ValueError, match=message):
+                split(
+                    df, y_cols="reg", cluster_col="cluster", n_splits=3, method=method
+                )
+
 
 class TestGbmtSplitsEquivalence:
     def test_tricarico_matches_gbmtsplits_reference(self):

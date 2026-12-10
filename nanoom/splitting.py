@@ -108,8 +108,8 @@ def _task_vs_clusters_df(
 ) -> pl.DataFrame:
     """Cross-tabulation of task counts per cluster. Format required by the LP balancer.
 
-    Rows: tasks (or regression bins), Columns: clusters. First column is cluster ID,
-    second is total count, rest are pseudo-task counts."""
+    row: one cluster of `df`, including clusters without any non-null task value;
+    cluster_col, number (rows in the cluster), one count column per pseudo-task."""
     task_cols = [task_cols] if isinstance(task_cols, str) else list(task_cols)
     if not n_bins_for_regression:
         lg.warning(
@@ -131,20 +131,18 @@ def _task_vs_clusters_df(
         ]
     )
 
+    task_counts = pseudo_tasks.pivot(  # to wide-format
+        on="pseudo_task",
+        index=cluster_col,
+        values=cluster_col,
+        aggregate_function="len",
+        sort_columns=True,
+    )
     return (
-        pseudo_tasks.pivot(  # to wide-format
-            on="pseudo_task",
-            index=cluster_col,
-            values=cluster_col,
-            aggregate_function="len",
-            sort_columns=True,
-        )
-        .fill_null(0)
-        .join(
-            df.group_by(cluster_col).agg(pl.len().alias("number")),
-            on=cluster_col,
-            how="left",
-        )
+        df.group_by(cluster_col)
+        .agg(pl.len().alias("number"))
+        .join(task_counts, on=cluster_col, how="left")
+        .with_columns(pl.exclude(cluster_col).fill_null(0))
         .sort(cluster_col)
         .select(
             # ensure the order is cluster first,
@@ -522,6 +520,18 @@ def split(
                 "rename it."
             )  # @TODO: fix to have a temporary column
         df = df.with_columns(pl.int_range(pl.len()).alias(cluster_col))
+    y_cols = [y_cols] if isinstance(y_cols, str) else list(y_cols)
+    if df[cluster_col].null_count():
+        raise ValueError(f"cluster_col {cluster_col!r} contains null cluster ids")
+    nan_cols = [c for c in y_cols if df[c].dtype.is_float() and df[c].is_nan().any()]
+    if nan_cols:
+        raise ValueError(
+            f"y_cols {nan_cols} contain NaN; mark missing values as null, "
+            "e.g. `pl.col(...).fill_nan(None)`"
+        )
+    n_clusters = df[cluster_col].n_unique()
+    if n_clusters < n_splits:
+        raise ValueError(f"{n_clusters} clusters cannot fill {n_splits} splits")
 
     match method:
         case "tricarico":
@@ -543,13 +553,22 @@ def split(
                 raise ValueError(
                     f"sklearn_split supports only 1 task column, got {y_data.width}"
                 )
+            y = y_data.to_series()
+            if y.null_count():
+                raise ValueError(
+                    f"{y.name!r} has {y.null_count()} nulls; method='sklearn' needs a "
+                    "label per row (method='tricarico' skips nulls per task)"
+                )
+            # integer-valued floats are classes, as in tricarico
+            if y.dtype.is_float() and _task_type(y) == "classification":
+                y = y.cast(pl.Int64)
             group_on = df.get_column(cluster_col).to_numpy() if grouped else None
             if "random_state" not in kwargs:
                 kwargs["random_state"] = 0
             split_idx = sklearn_split(
                 # sklearn's splitters only read X's row count, never its values
                 X=np.zeros((df.height, 1)),
-                y=y_data.to_numpy()[:, 0],
+                y=y.to_numpy(),
                 group_on=group_on,
                 n_splits=n_splits,
                 **kwargs,
