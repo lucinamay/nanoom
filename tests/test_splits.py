@@ -472,6 +472,14 @@ class TestSplitDispatcher:
         split(df, y_cols="reg", cluster_col="cluster", n_splits=3, method="sklearn")
         assert "8 rows have cluster id -1" in caplog.text
 
+    def test_unsigned_cluster_col_does_not_crash(self, mixed_df: pl.DataFrame):
+        # UInt32 cluster ids (rle_id/with_row_index/rank) once overflowed the -1 guard
+        df = mixed_df.with_columns(pl.col("cluster").cast(pl.UInt32))
+        out = split(
+            df, y_cols="reg", cluster_col="cluster", n_splits=3, method="sklearn"
+        )
+        assert out["split"].null_count() == 0
+
     @pytest.mark.parametrize("method", ["tricarico", "sklearn"])
     def test_raises_on_nan_y_null_cluster_id_and_too_few_clusters(
         self, mixed_df: pl.DataFrame, method: SplitMethod

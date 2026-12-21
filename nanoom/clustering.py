@@ -150,7 +150,14 @@ def cluster(
     # dbscan/hdbscan outliers (-1 noise, hdbscan -2 inf, -3 missing), one singleton
     # per distinct descriptor so copies stay together
     noise = labels < 0
-    labels[noise] = labels.max(initial=-1) + 1 + np.arange(noise.sum())
+    n_noise = int(noise.sum())
+    if n_noise:
+        lg.warning(
+            f"{n_noise} noise points each become a singleton cluster; near-identical "
+            "noise descriptors can then land in different splits. Call merge_clusters "
+            "to regroup them, or raise eps/lower min_samples to leave fewer as noise."
+        )
+    labels[noise] = labels.max(initial=-1) + 1 + np.arange(n_noise)
     return labels[inverse.reshape(-1)]  # numpy 2.0.0 returns a 2-D inverse for axis=0
 
 
