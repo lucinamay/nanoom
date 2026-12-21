@@ -1,7 +1,7 @@
 """rdkit clustering"""
 
 import hashlib
-import logging as lg
+import logging
 from collections import defaultdict
 from typing import Sequence
 
@@ -13,11 +13,9 @@ from rdkit.Chem.Scaffolds import MurckoScaffold
 from rdkit.SimDivFilters import rdSimDivPickers
 from rich.progress import track
 
-# ==================== own implementations ====================
+from nanoom.clustering import _auto_n_clusters
 
-
-def _auto_n_clusters(descriptors: np.ndarray) -> int:
-    return len(descriptors) // 10 + 1
+lg = logging.getLogger(__name__)
 
 
 def _ndarray_to_bitvects(array: np.ndarray) -> list[DataStructs.ExplicitBitVect]:
@@ -45,8 +43,6 @@ def _sphere_exclusion(
     lg.info(f"Starting sphere exclusion clustering of {len(descriptors)} datapoints")
     if isinstance(descriptors, np.ndarray):
         descriptors = _ndarray_to_bitvects(descriptors)
-    # lg.debug(f"picking leaders with threshold {threshold}")
-    threshold = threshold
     picks = rdSimDivPickers.LeaderPicker().LazyBitVectorPick(
         descriptors,
         len(descriptors),
@@ -70,7 +66,6 @@ def _sphere_exclusion(
     for i, idx in enumerate(best):
         if i not in picks:
             clusters[idx].append(i)
-    # return clusters
     cluster_arr = np.empty(len(descriptors), dtype=int)
     for cluster_num, idxs in clusters.items():
         cluster_arr[idxs] = cluster_num
@@ -79,7 +74,6 @@ def _sphere_exclusion(
 
 def _bitbirch(descriptors: np.ndarray, **kwargs) -> np.ndarray:
     """from https://github.com/mqcomplab/bblean/blob/main/examples/dataset_splitting.ipynb"""
-    # bitbirch = bblean.BitBirch(branching_factor=50, threshold=0.65)
     bitbirch = bblean.BitBirch(**kwargs).fit(descriptors, input_is_packed=False)
     cluster_list = bitbirch.get_cluster_mol_ids()
 
@@ -90,29 +84,6 @@ def _bitbirch(descriptors: np.ndarray, **kwargs) -> np.ndarray:
         for idx in indices:
             cluster_labels[idx] = cluster_id
     return np.array(cluster_labels, dtype=int)
-
-
-def _sphere_exclusion_directed(
-    descriptors: np.ndarray,
-    threshold: float = 0.65,
-):
-    """Based on https://doi.org/10.1021/ci025554v"""
-    # @TODO check if useful
-    raise NotImplementedError
-
-
-# ==================== gbmt-splits functions ====================
-
-# murcko does not fit in here as it does not use descriptors but direct mols
-# def _smiles_to_murcko_scaffolds(smiles: Sequence[str]) -> list:
-#     return [MurckoScaffold.GetScaffoldForMol(Chem.MolFromSmiles(smi)) for smi in smiles]
-
-
-# def murcko_scaffold_clustering(descriptors: Sequence) -> np.ndarray:
-#     """from logic of https://github.com/sohviluukkonen/gbmt-splits/blob/main/gbmtsplits/clustering.py"""
-#     scaffolds = _smiles_to_murcko_scaffolds(descriptors)
-#     scaffold_to_cluster = dict(zip(*enumerate(set(scaffolds))))
-#     return np.array([scaffold_to_cluster[scaf] for scaf in scaffolds])
 
 
 def _dissimilarity_cluster_assignment(

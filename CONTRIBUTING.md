@@ -1,8 +1,7 @@
 # Contributing
 
 Setup and code conventions. For design/rationale see
-[ARCHITECTURE.md](ARCHITECTURE.md); for the task list see
-[DEVELOPMENT.md](DEVELOPMENT.md).
+[ARCHITECTURE.md](ARCHITECTURE.md).
 
 if you work with agents:
 
@@ -21,8 +20,7 @@ uv sync
 uv run pytest -q
 ```
 
-No pinned pass count here, the suite is actively changing — see
-[DEVELOPMENT.md](DEVELOPMENT.md) for the current baseline. `nanoom[chem]`
+No pinned pass count here, the suite is actively changing. `nanoom[chem]`
 (rdkit/bblean) comes in via the `test` dependency group, so plain `uv sync`
 is enough to run everything.
 
@@ -58,8 +56,7 @@ any description.
    Ruff-format!!! Include import ordering.
 
 4. Update the docs in the same commit: the module docstring if the
-   module's job changed, [DEVELOPMENT.md](DEVELOPMENT.md) if you finished
-   or invalidated a task, [ARCHITECTURE.md](ARCHITECTURE.md) if you moved
+   module's job changed, [ARCHITECTURE.md](ARCHITECTURE.md) if you moved
    a boundary or made a design choice worth recording.
 5. Open a PR against `main` and tag the maintainer. Review is informal,
    but useful for repo-history reasons — state the rationale behind
@@ -72,7 +69,7 @@ any description.
 - Offline and fast: no network, no downloaded weights.
 - **never write into the repo/actual directories**, only to `tmp_path`.
 - Name tests (_clearly_) after the behaviour, not the function:
-  `test_split_raises_on_mismatched_cluster_length`.
+  `test_eval_raises_on_length_mismatch`.
 - Clustering and splitting take explicit seeds/`random_state`; if you
   touch `clustering.py` or `splitting.py`, show the output is stable given
   the same seed.
